@@ -23,6 +23,22 @@ We must implement all main logic from scratch without relying on pathfinding or 
 * **Pygame:** Used to visualize the environment generation process and agent navigation in real time. Handles rendering the grid, animating the agent's path, and displaying the fitness score per generation.
 * **Matplotlib:** Used to generate graphs for the technical paper. These include fitness convergence curves, path length distributions, and agent count against completion time.
 
+## Project Folder Structure
+```text
+project-dart/
+|-- src/
+|   |-- environment/
+|   |-- navigation/
+|   |-- visualization/
+|
+|-- experiments/
+|   |-- results/
+|
+|-- paper/
+    |-- figures/
+```
+** NOT Final just a starting point
+
 ## Project Milestones
 * **Phase 1 (C-range):** Implement a genetic algorithm that produces connected, solvable N x N grid environments. Pygame window displays the final generated environment.
 * **Phase 2 (B-range):** A* finds a valid path from start to goal on any generated map. Fitness function incorporates A* path cost as a difficulty signal, creating a feedback loop between generation and navigation. Pygame window displays the generated environment and animates the agent navigating the solution path.
