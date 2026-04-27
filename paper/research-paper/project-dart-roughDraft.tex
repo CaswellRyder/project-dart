@@ -21,7 +21,7 @@
 }
 
 \title{\textbf{Project D.A.R.T.: Procedural Environment Generation\\with Adaptive Pathfinding}\\
-  \large B351/Q351 --- Engineering Track Final Project}
+  \large B351/Q351: Engineering Track Final Project}
 
 \author{
   Ryder Caswell \and Luke Horman \and Alonso Carrasco \\
@@ -86,6 +86,8 @@ The environment is an $N \times N$ binary grid. Cell values are 0 (passable) or 
   \item The grid is not trivially open (obstacle density above a minimum threshold).
   \item Path cost from $s$ to $g$ falls within a target difficulty range.
 \end{enumerate}
+
+The GA encounters several environment variations during evolution. These include narrow corridors that require precise movement, wide open spaces with sparse obstacles, and "bottleneck" maps where only one cell connects two large open areas. The system must navigate all variations while maintaining a solvable path[cite: 174].
 
 The agent navigates the generated grid. At the A-range level, the agent does not have full prior knowledge of the map. Obstacles in unexplored cells are revealed only when the agent moves adjacent to them. The agent must reach $g$ from $s$ without a precomputed complete path.
 
@@ -153,6 +155,10 @@ Each agent searches through a time-extended state space $(x, y, t)$. The first a
 
 This approach follows Cooperative A* from Silver \cite{silver2005}. Scalability degrades as agent count increases because the reserved cell table grows, but for small agent counts ($\leq 8$) on $N \leq 32$ grids, the approach remains tractable.
 
+\subsection{Modeling Human Thought Processes}
+
+D.A.R.T. utilizes algorithms that mirror human heuristic and adaptive reasoning. The A* component models the human intuition of using a visual line of sight to move toward a destination while navigating around obvious barriers. D* Lite models opportunistic replanning, reflecting how a human traveler adapts to a sudden road closure without recalculating their entire journey from the starting point. This incremental adjustment mirrors how the human mind focuses on local changes within a global goal directed framework[cite: 182].
+
 % ---------------------------------------------------------------
 \section{Implementation Plan}
 % ---------------------------------------------------------------
@@ -166,6 +172,10 @@ The implementation is organized into three source modules matching the project f
 \texttt{visualization/} contains the Pygame rendering loop. The generation phase displays the current best grid and its fitness score on each generation tick. The navigation phase animates the agent's position and highlights cells that triggered a replan event.
 
 Grid size $N$, population size $P$, mutation rate $p_m$, obstacle density target $\rho^*$, and number of generations are all configurable at runtime.
+
+\subsection{Attribution of Outside Code and Libraries}
+
+Project D.A.R.T. utilizes several standard Python libraries for core data structures and visualization. The Python \texttt{heapq} module provides the priority queue logic for both pathfinding algorithms. This allows the system to always expand the node with the lowest cost next by maintaining a min-heap structure, which is more efficient than manually sorting the open set. NumPy is used to store the environment grid and distance tables. We use NumPy for its fast array indexing and masking capabilities, allowing for $O(1)$ cell lookups and updates during high density search operations[cite: 189, 191, 192].
 
 % ---------------------------------------------------------------
 \section{Evaluation Plan}
@@ -207,31 +217,31 @@ D.A.R.T. treats procedural environment generation and agent navigation as a sing
 
 The planned evaluation will confirm whether the fitness function drives the GA toward maps with substantive structural complexity, and whether D* Lite provides a meaningful efficiency gain over full replanning as obstacle density increases. If results support both claims, D.A.R.T. provides a working proof of concept for co-optimized generation and navigation in constrained 2D environments.
 
-% ---------------------------------------------------------------
 \begin{thebibliography}{9}
-% ---------------------------------------------------------------
 
 \bibitem{dijkstra1959}
-E.~W. Dijkstra, ``A note on two problems in connexion with graphs,''
-\textit{Numerische Mathematik}, vol.~1, pp.~269--271, 1959.
+E.~W. Dijkstra, ``A note on two problems in connexion with graphs,'' 
+\textit{Numerische Mathematik}, vol.~1, pp.~269--271, 1959. 
+\url{https://doi.org/10.1007/BF01386390}
 
 \bibitem{hart1968}
-P.~E. Hart, N.~J. Nilsson, and B.~Raphael, ``A formal basis for the heuristic determination of minimum cost paths,''
-\textit{IEEE Transactions on Systems Science and Cybernetics}, vol.~4, no.~2, pp.~100--107, 1968.
+P.~E. Hart, N.~J. Nilsson, and B.~Raphael, ``A formal basis for the heuristic determination of minimum cost paths,'' 
+\textit{IEEE Transactions on Systems Science and Cybernetics}, vol.~4, no.~2, pp.~100--107, 1968. 
+\url{https://doi.org/10.1109/TSSC.1968.300136}
 
 \bibitem{koenig2002}
-S.~Koenig and M.~Likhachev, ``D* Lite,''
-in \textit{Proc. AAAI Conference on Artificial Intelligence}, 2002, pp.~476--483.
-\url{https://doi.org/10.5555/777092.777167}
+S.~Koenig and M.~Likhachev, ``D* Lite,'' 
+in \textit{Proceedings of the Eighteenth National Conference on Artificial Intelligence (AAAI-02)}, 2002, pp.~476--483. 
+\url{https://idm-lab.org/bib/abstracts/papers/aaai02b.pdf}
 
 \bibitem{silver2005}
-D.~Silver, ``Cooperative pathfinding,''
-in \textit{Proc. AAAI Conference on Artificial Intelligence and Interactive Digital Entertainment (AIIDE)}, 2005, pp.~117--122.
+D.~Silver, ``Cooperative Pathfinding,'' 
+in \textit{Proceedings of the First Artificial Intelligence and Interactive Digital Entertainment Conference (AIIDE-05)}, 2005, pp.~117--122. 
 \url{https://cdn.aaai.org/AIIDE/2005/AIIDE05-019.pdf}
 
 \bibitem{caves-of-qud}
-Freehold Games, \textit{Caves of Qud}, 2015.
-\url{https://store.steampowered.com/app/333640}
+Freehold Games, \textit{Caves of Qud}, 2015. [Online]. Available: 
+\url{https://www.cavesofqud.com/}
 
 \end{thebibliography}
 
