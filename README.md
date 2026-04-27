@@ -6,7 +6,7 @@ Project D.A.R.T. is an adaptive procedural environment generator and dynamic pat
 ## Core Features and Algorithms
 
 ### Procedural Generation via Genetic Algorithm
-The GA evolves a population of grid environments.
+The genetic algorithm evolves a population of grid environments. In this project, "GA" is short for genetic algorithm: it repeatedly selects, combines, and mutates candidate maps until it finds a strong one.
 * **Chromosome Representation:** Each chromosome is a flattened binary array representing an N x N grid where 0 is passable and 1 is an obstacle. Start and goal cells are always passable.
 * **Evolutionary Mechanics:** A population of P grids is initialized with random obstacle placement at a fixed density. Each generation applies tournament selection and random bit-flip mutation. It also uses single-point crossover on the flat array.
 * **Fitness Function:** The fitness function uses a weighted sum. It checks connectivity through a flood fill from the start. The generator is directly shaped by the navigation agent's performance. The fitness function scores all five criteria: connectivity, path existence, path length, obstacle density, and chokepoint count.
@@ -38,6 +38,22 @@ project-dart/
     |-- figures/
 ```
 ** NOT Final just a starting point
+
+## Running the C-range Demo
+
+Using Miniforge:
+
+```bash
+mamba env create -f environment.yml
+mamba activate project-dart
+python main.py
+```
+
+For a terminal-only run without opening the Pygame window:
+
+```bash
+python main.py --no-window
+```
 
 ## Project Milestones
 * **Phase 1 (C-range):** Implement a genetic algorithm that produces connected, solvable N x N grid environments. Pygame window displays the final generated environment.
