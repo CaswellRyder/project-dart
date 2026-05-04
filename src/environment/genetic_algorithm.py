@@ -1,3 +1,5 @@
+"""Genetic algorithm run loop for evolving and selecting navigable grid maps."""
+
 from dataclasses import dataclass
 
 import numpy
@@ -14,7 +16,8 @@ from src.config import (
     START_POS,
     TOURNAMENT_SIZE,
 )
-from src.environment.fitness import FitnessResult, evaluateCRangeFitness
+from src.environment.connectivity import removeDisconnectedOpenCells
+from src.environment.fitness import FitnessResult, evaluateMapFitness
 from src.environment.grid import (
     chromosomeToGrid,
     createRandomGrid,
@@ -91,10 +94,12 @@ class GeneticMapGenerator:
                 self.startPosition,
                 self.goalPosition,
             )
+            grid = removeDisconnectedOpenCells(grid, self.startPosition, self.goalPosition)
+            chromosome = gridToChromosome(grid)
             evaluated.append(
                 (
                     chromosome,
-                    evaluateCRangeFitness(grid, self.startPosition, self.goalPosition),
+                    evaluateMapFitness(grid, self.startPosition, self.goalPosition),
                 )
             )
         return evaluated
@@ -187,17 +192,10 @@ class GeneticMapGenerator:
                 )
                 bestFitness = generationBestFitness
 
-            if generationBestFitness.valid:
-                # C-range is complete once every open cell is connected and the goal is reachable.
-                bestGrid = chromosomeToGrid(
-                    bestChromosome,
-                    self.gridSize,
-                    self.startPosition,
-                    self.goalPosition,
-                )
-                bestFitness = generationBestFitness
-                generationFound = generation
-                break
+                if generationBestFitness.valid:
+                    generationFound = generation
+                else:
+                    generationFound = None
 
             population = self.nextGeneration(evaluated)
 

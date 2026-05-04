@@ -1,1 +1,1 @@
-"""Navigation algorithms for Project D.A.R.T."""
+"""Pathfinding and dynamic replanning modules."""

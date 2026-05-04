@@ -1,1 +1,1 @@
-"""Project D.A.R.T. package."""
+"""Project D.A.R.T. source package."""

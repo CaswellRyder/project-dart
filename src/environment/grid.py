@@ -1,3 +1,5 @@
+"""Grid and chromosome helpers shared by generation, scoring, and navigation."""
+
 import numpy
 from src.config import GRID_SIZE, START_POS, GOAL_POS, OBSTACLE_DENSITY
 

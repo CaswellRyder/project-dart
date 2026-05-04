@@ -1,9 +1,11 @@
+"""Flood-fill utilities for connectivity validation and unreachable-cell cleanup."""
+
 from collections import deque
 
 import numpy
 
 from src.config import GOAL_POS, START_POS
-from src.environment.grid import OBSTACLE, PASSABLE, getNeighbors
+from src.environment.grid import OBSTACLE, PASSABLE, getNeighbors, pinStartAndGoal
 
 
 def floodFill(grid, startPosition=START_POS):
@@ -65,3 +67,20 @@ def reachableMask(grid, startPosition=START_POS):
     for rowCoordinate, columnCoordinate in floodFill(grid, startPosition):
         mask[rowCoordinate, columnCoordinate] = True
     return mask
+
+
+def removeDisconnectedOpenCells(grid, startPosition=START_POS, goalPosition=GOAL_POS):
+    repairedGrid = grid.copy()
+    reachableCells = floodFill(repairedGrid, startPosition)
+    gridSize = repairedGrid.shape[0]
+
+    # C/B-range maps should not leave unreachable open pockets in the final grid.
+    for rowCoordinate in range(gridSize):
+        for columnCoordinate in range(gridSize):
+            currentPosition = (rowCoordinate, columnCoordinate)
+            if currentPosition in (startPosition, goalPosition):
+                continue
+            if repairedGrid[currentPosition] == PASSABLE and currentPosition not in reachableCells:
+                repairedGrid[currentPosition] = OBSTACLE
+
+    return pinStartAndGoal(repairedGrid, startPosition, goalPosition)

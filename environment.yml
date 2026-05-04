@@ -6,3 +6,4 @@ dependencies:
   - numpy
   - pygame
   - matplotlib
+  - tectonic

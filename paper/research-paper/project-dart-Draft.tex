@@ -1,0 +1,288 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{cite}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{parskip}
+\usepackage{placeins}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=black,
+  urlcolor=blue
+}
+
+\graphicspath{{../figures/}{paper/figures/}}
+
+\title{\textbf{Project D.A.R.T.: Procedural Environment Generation\\with Adaptive Pathfinding}\\
+  \large B351/Q351: Engineering Track Final Project}
+
+\author{
+  Ryder Caswell (rcaswel) \and Luke Horman (ljhorman) \and Alonso Carrasco (alscarr) \\
+  \small Luddy School of Informatics, Computing, and Engineering \\
+  \small Indiana University Bloomington
+}
+
+\date{}
+
+\begin{document}
+
+\maketitle
+
+% ---------------------------------------------------------------
+\begin{abstract}
+% ---------------------------------------------------------------
+Project D.A.R.T. (Dynamic Agent Replanning and Traversal) couples procedural grid generation with adaptive pathfinding. A genetic algorithm evolves binary 2D maps scored by connectivity, A* path cost, obstacle density, and chokepoints. A* provides the static baseline, while D* Lite handles real-time replanning when obstacles are discovered during traversal. We describe the problem constraints, implemented algorithms, complexity, human-reasoning analogy, and empirical comparison of D* Lite against repeated A* restarts.
+\end{abstract}
+
+% ---------------------------------------------------------------
+\section{Introduction}
+% ---------------------------------------------------------------
+
+Generating navigable environments for autonomous agents is a common AI and game-development problem. Random obstacle placement is simple, but sparse maps are trivial and dense maps often block the goal. Useful test environments need to be solvable while still forcing meaningful navigation.
+
+D.A.R.T. addresses this by coupling generation and navigation. A genetic algorithm evolves grid maps, and each candidate is scored by a fitness function that runs A* and uses path cost as a difficulty signal. Maps that are too easy or unsolvable are penalized. Maps that are connected and structurally challenging receive higher scores.
+
+At the A-range target, the agent does not know the full map in advance. D* Lite lets the agent update its route when hidden obstacles are revealed, avoiding the waste of restarting A* from scratch after every local change.
+
+% ---------------------------------------------------------------
+\section{Related Work}
+% ---------------------------------------------------------------
+
+\subsection{Procedural Generation}
+
+Classical procedural methods such as cellular automata \cite{caves-of-qud}, binary space partitioning, and Perlin noise can produce useful terrain or room layouts, but they do not directly optimize for path difficulty. They also provide no built-in guarantee that the generated map is solvable.
+
+\subsection{Pathfinding}
+
+Dijkstra's algorithm \cite{dijkstra1959} guarantees shortest paths but can expand many unnecessary nodes. A* \cite{hart1968} improves this with an admissible heuristic, and D* Lite \cite{koenig2002} extends search to dynamic environments by updating affected regions after map changes. Cooperative A* \cite{silver2005} adds multi-agent reservations in a time-extended state space, but our implemented system focuses on single-agent generation and replanning.
+
+% ---------------------------------------------------------------
+\section{Problem Formulation}
+% ---------------------------------------------------------------
+
+The environment is an $N \times N$ binary grid. Cell values are 0 (passable) or 1 (obstacle). A fixed start cell $s$ and goal cell $g$ are always passable. Movement is 4-connected, so the agent may move up, down, left, or right but not diagonally. The generator must produce grids satisfying three constraints:
+
+\begin{enumerate}
+  \item At least one valid path from $s$ to $g$ exists.
+  \item The grid is not trivially open (obstacle density above a minimum threshold).
+  \item Path cost from $s$ to $g$ falls within a target difficulty range.
+\end{enumerate}
+
+The objective is not just solvability. The map must also have enough structure to make navigation meaningful. Random placement can create disconnected pockets or block the goal, while rewarding path length alone can create awkward detours rather than useful complexity. The A-range version adds partial knowledge: the navigator must react after new obstacles are revealed.
+
+The system encounters several environment variations during evolution. These include narrow corridors that require precise movement, wide open spaces with sparse obstacles, dead-end pockets, and bottleneck maps where only one cell connects two large open areas. The system must navigate all variations while maintaining a solvable path. To keep final maps valid, unreachable open pockets are repaired by converting them to obstacles before the final fitness score is accepted.
+
+The agent navigates the generated grid. At the A-range level, the agent does not have full prior knowledge of the map. Obstacles in unexplored cells are revealed only when the agent moves adjacent to them. The agent must reach $g$ from $s$ without a precomputed complete path.
+
+All core logic, including the genetic algorithm and both pathfinding algorithms, is implemented from scratch. NumPy is used only for array storage and indexing operations. Pygame handles visualization. Matplotlib generates evaluation graphs for this paper.
+
+% ---------------------------------------------------------------
+\section{System Architecture}
+% ---------------------------------------------------------------
+
+D.A.R.T. has two coupled components: the environment generator and the navigation agent. The generator maintains $P$ candidate grids, evaluates each with pathfinding-informed fitness, then uses selection, crossover, and mutation to produce the next generation. The completed system returns the best valid map after a fixed generation count so that path length, density, and chokepoints can shape the final result. After generation, A* supplies the complete-information baseline and D* Lite handles the incomplete-information replanning scenario.
+
+% ---------------------------------------------------------------
+\section{Algorithms}
+% ---------------------------------------------------------------
+
+\subsection{Genetic Algorithm}
+
+\textbf{Chromosome Representation.} Each chromosome is a flattened binary array of length $N^2$ representing the $N \times N$ grid. Index $i \cdot N + j$ corresponds to cell $(i, j)$. Cells at positions $s$ and $g$ are pinned to 0 throughout evolution.
+
+\textbf{Initialization.} A population of $P$ chromosomes is initialized with independent Bernoulli draws at obstacle probability $\rho_0$. This produces a diverse starting distribution across the obstacle density space.
+
+\textbf{Selection.} Tournament selection draws $k$ candidates at random and selects the highest-fitness member. This is robust when early-generation scores vary widely.
+
+\textbf{Crossover.} Single-point crossover splits the flat array and recombines two parents into two offspring.
+
+\textbf{Mutation.} Each bit is flipped independently with probability $p_m$, except the pinned start and goal cells.
+
+\textbf{Complexity.} Each generation evaluates $P$ fitness calls. Each fitness call runs A* on an $N \times N$ grid, so total per-generation time is $O(P \cdot N^2 \log N)$. Population storage is $O(P \cdot N^2)$. The GA does not guarantee a global optimum and can converge early if selection pressure or scoring weights are poorly tuned.
+
+\subsection{Fitness Function}
+
+The fitness function uses a weighted sum over five criteria:
+
+\begin{equation}
+F = w_1 C + w_2 E + w_3 L + w_4 D + w_5 K
+\end{equation}
+
+where $C$ is connectivity (flood fill from $s$), $E$ is path existence (A* result), $L$ is path length score (normalized around a target ratio above the Manhattan minimum), $D$ is obstacle density score (rewards density near target $\rho^*$), and $K$ is chokepoint count (rewards structural complexity). In the implementation, disconnected maps receive only connectivity and path-existence credit. The path length, density, chokepoint, and validity bonus are only applied to valid connected maps so that a disconnected but long-path candidate cannot outrank a connected one.
+
+Flood fill determines connectivity in $O(N^2)$ time and $O(N^2)$ space. The chokepoint score counts passable cells with at most two passable 4-neighbors, a simple proxy for corridor and bottleneck structure.
+
+\subsection{A* Pathfinding}
+
+A* searches from $s$ to $g$ using a min-heap priority queue ordered by $f(n) = g(n) + h(n)$, where $g(n)$ is the cost from $s$ to node $n$ and $h(n)$ is the Manhattan distance heuristic $|n_x - g_x| + |n_y - g_y|$. Manhattan distance is admissible on a 4-connected grid because it never overestimates the true path cost.
+
+A* is used in two roles: as the difficulty signal inside the fitness function during GA evolution, and as the standalone navigator at the B-range level.
+
+\textbf{Complexity.} Worst-case time is $O(N^2 \log N^2)$ when all nodes are expanded. Space is $O(N^2)$ for the open and closed sets.
+\textbf{Limitations.} A* assumes the map is fully known. It is optimal for the static grid, but if obstacles are discovered after the agent begins moving, A* must either restart from the current location or be replaced by an incremental planner.
+
+\subsection{D* Lite}
+
+D* Lite \cite{koenig2002} plans from goal to start, then updates the plan as the agent discovers obstacles. When a new obstacle appears, D* Lite updates locally inconsistent nodes affected by the change and propagates corrections through the graph. The agent then extracts a new path from its current position without restarting the search.
+
+The key invariant is that a node $n$ is \textit{locally consistent} if $g(n) = rhs(n)$, where $rhs(n)$ is a one-step lookahead estimate. D* Lite only expands nodes that are locally inconsistent, which bounds the replan cost to the affected region rather than the full graph. In our simulation, the agent begins with an optimistic map where unknown cells are assumed passable. As the agent moves, it reveals obstacles within a Manhattan radius of one cell. Newly revealed obstacles update the known grid, trigger local vertex updates, and cause the agent to extract a new next step from its current position.
+
+\textbf{Complexity.} Per-step replan time is $O(k \log k)$ where $k$ is the number of affected nodes. In the worst case this approaches $O(N^2 \log N)$, but with local changes $k \ll N^2$. Space is $O(N^2)$ for the known grid, value tables, and queue.
+\textbf{Limitations.} D* Lite is more complex to implement than A* because it maintains two value tables, a priority queue with stale-key handling, and a key modifier as the start position moves. It is most useful when changes are local. If almost the entire map changes at once, the advantage over full replanning decreases.
+
+\subsection{Alternatives Considered}
+
+We considered several simpler alternatives. A full A* restart after each obstacle reveal is easy to implement and served as our empirical baseline, but it repeats work already done in previous searches. Dijkstra's algorithm would avoid heuristic assumptions but expands more nodes than A* on this grid. Greedy best-first search would be faster in some cases but does not guarantee shortest paths. Cooperative A* was kept as a stretch goal because it adds a time dimension and multi-agent collision constraints beyond the single-agent A-range target.
+
+\subsection{Cooperative Multi-Agent Pathfinding (Stretch Goal)}
+
+Cooperative pathfinding is a future goal. Following Cooperative A* \cite{silver2005}, agents would search in $(x, y, t)$ space and reserve occupied cells over time so later agents can avoid collisions. This adds multi-agent constraints beyond the current single-agent A-range target.
+
+\subsection{Modeling Human Thought Processes}
+
+D.A.R.T. mirrors human heuristic and adaptive reasoning. A* models the intuition of moving toward a destination while avoiding visible barriers. D* Lite models opportunistic replanning, similar to a traveler adapting to a road closure without recalculating the entire journey from the start. The system keeps a global goal while focusing computation on local changes.
+
+% ---------------------------------------------------------------
+\section{Implemented System}
+% ---------------------------------------------------------------
+
+The implementation is organized into three source modules. \texttt{environment/} contains grid representation, the GA loop, flood fill, and fitness scoring. \texttt{navigation/} contains A* and D* Lite, both using Python's \texttt{heapq} priority queue. \texttt{visualization/} contains the Pygame renderer for A* paths, D* Lite traversal, discovered obstacles, and replan markers. Grid size $N$, population size $P$, mutation rate $p_m$, obstacle density target $\rho^*$, and generation count are configurable at runtime.
+
+\subsection{Attribution of Outside Code and Libraries}
+
+Project D.A.R.T. uses standard Python libraries for data structures and visualization. The Python \texttt{heapq} module provides min-heap priority queues for pathfinding. NumPy stores grids and supports array indexing and obstacle counting. Pygame renders the live demo, and Matplotlib generated the replanning-cost chart.
+
+We did not copy outside code snippets from StackExchange, GitHub, or similar sources. The core genetic algorithm, A*, D* Lite, flood fill, fitness function, and visualization code were implemented by the team from algorithm descriptions and course-level pseudocode. The external sources cited in the bibliography were used as conceptual references for the algorithms rather than pasted code. Because there are no copied snippets, there are no snippet authors or URLs to attribute beyond the algorithm references already cited.
+
+% ---------------------------------------------------------------
+\section{Empirical Results}
+% ---------------------------------------------------------------
+
+We evaluated the completed system on generated maps of three sizes. Each scenario used the genetic algorithm to produce a valid map, then ran D* Lite with obstacle reveal radius 1. We recorded complete-information A* path length, D* Lite traversal steps, number of replans, D* Lite node expansions, and the node expansions required by restarting A* after every reveal event.
+
+Table~\ref{tab:replanning-results} reports the raw measurements, and Figure~\ref{fig:replanning-cost} visualizes the replanning-cost gap.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Scenario & A* Path & D* Steps & Replans & D* Nodes & A* Restart Nodes & Reduction \\
+\midrule
+12x12 seed 2 & 32 & 38 & 20 & 186 & 955 & 5.1x \\
+20x20 seed 1 & 60 & 118 & 52 & 605 & 7309 & 12.1x \\
+30x30 seed 3 & 84 & 290 & 115 & 1678 & 25862 & 15.4x \\
+\bottomrule
+\end{tabular}
+\caption{Dynamic replanning results on generated maps. ``A* Restart Nodes'' counts the total nodes expanded by rerunning A* after each obstacle reveal event.}
+\label{tab:replanning-results}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{replanning_cost_comparison}
+\caption{D* Lite required fewer node expansions than restarting A* at every reveal event. The y-axis uses a log scale because the full-restart baseline grows quickly as grid size and number of replans increase.}
+\label{fig:replanning-cost}
+\end{figure}
+
+\subsection{Findings}
+
+The results match our expectation that D* Lite becomes more useful as replanning frequency increases. On the 12x12 map, D* Lite expanded 186 nodes while A* restarts expanded 955. On the 30x30 map, the gap grew to 1678 versus 25862 nodes because D* Lite preserved useful search information across obstacle discoveries.
+
+The D* Lite traversal is longer than the original A* path because the agent does not initially know the full obstacle layout. In the 20x20 run, A* path length was 60 while D* Lite took 118 steps. This is expected: the agent sometimes starts toward a route that is later blocked.
+
+These findings imply that dynamic replanning is valuable in grid environments where obstacle knowledge arrives locally over time. The larger the map and the more frequent the obstacle discoveries, the more wasteful full A* restarts become. The result also shows a tradeoff in the problem space: uncertainty increases traversal length, but incremental search reduces the computational cost of adapting to that uncertainty.
+
+\subsection{Visualization Results}
+
+The screenshots show the same distinction. In the B-range view, the full grid is known and the blue path is the A* route. In the A-range view, obstacles are initially hidden, discovered obstacles appear as the agent moves, and purple cells mark replanning positions. Figures~\ref{fig:b-range-visuals} and~\ref{fig:a-range-visuals} show paired examples.
+
+\begin{figure}[h]
+\centering
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{b_range_screenshot_one}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{b_range_screenshot_two}
+\end{minipage}
+\caption{B-range visualization examples. The full map is known before movement, and the blue route shows the A* path from the green start cell to the red goal cell.}
+\label{fig:b-range-visuals}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{a_range_screenshot_one}
+\end{minipage}
+\hfill
+\begin{minipage}{0.48\linewidth}
+\centering
+\includegraphics[width=\linewidth]{a_range_screenshot_two}
+\end{minipage}
+\caption{A-range visualization examples. Obstacles are revealed during traversal, the blue route shows the D* Lite traversal, and purple cells mark positions associated with replanning.}
+\label{fig:a-range-visuals}
+\end{figure}
+
+\FloatBarrier
+
+% ---------------------------------------------------------------
+\section{Discussion}
+% ---------------------------------------------------------------
+
+The main design risk is fitness sensitivity. Overweighting path length can reward awkward detours rather than useful structure, so our implementation makes valid connected maps outrank disconnected maps and repairs unreachable open pockets before final evaluation. A second risk is premature GA convergence. Tournament size 3 and bit-flip mutation keep exploration active, but future work should measure diversity directly. D* Lite can also become expensive if many obstacles are revealed close together, as shown by the 115 replans in the 30x30 run.
+
+\subsection{Improvements and Future Work}
+
+The AI could be improved in several ways. The fitness function could use graph articulation points instead of the current local chokepoint approximation. The generator could preserve diversity through explicit diversity scoring or adaptive mutation. The A-range simulation could add sensor noise or false information, and the demo could expose a switch between B-range A* mode and A-range D* Lite mode.
+
+The main lesson from the implementation is that solvability alone is not enough. A generator can quickly find maps with a path, but producing maps that are connected, non-trivial, and useful for adaptive navigation requires carefully balancing the fitness terms. The empirical results also show why incremental search matters: repeated full replanning is simple, but it wastes work as the number of obstacle discoveries grows.
+
+% ---------------------------------------------------------------
+\section{Conclusion}
+% ---------------------------------------------------------------
+
+D.A.R.T. treats procedural generation and navigation as a single co-optimization problem. The GA cannot produce a high-scoring map without producing one that is challenging for the pathfinding agent, and D* Lite extends that challenge to partially known environments. Across the tested scenarios, D* Lite expanded 5.1x to 15.4x fewer nodes than repeated A* restarts while still reaching the goal, supporting the value of adaptive replanning under uncertainty.
+
+\begin{thebibliography}{9}
+
+\bibitem{dijkstra1959}
+E.~W. Dijkstra, ``A note on two problems in connexion with graphs,''
+\textit{Numerische Mathematik}, vol.~1, pp.~269--271, 1959.
+\url{https://doi.org/10.1007/BF01386390}
+
+\bibitem{hart1968}
+P.~E. Hart, N.~J. Nilsson, and B.~Raphael, ``A formal basis for the heuristic determination of minimum cost paths,''
+\textit{IEEE Transactions on Systems Science and Cybernetics}, vol.~4, no.~2, pp.~100--107, 1968.
+\url{https://doi.org/10.1109/TSSC.1968.300136}
+
+\bibitem{koenig2002}
+S.~Koenig and M.~Likhachev, ``D* Lite,''
+in \textit{Proceedings of the Eighteenth National Conference on Artificial Intelligence (AAAI-02)}, 2002, pp.~476--483.
+\url{https://idm-lab.org/bib/abstracts/papers/aaai02b.pdf}
+
+\bibitem{silver2005}
+D.~Silver, ``Cooperative Pathfinding,''
+in \textit{Proceedings of the First Artificial Intelligence and Interactive Digital Entertainment Conference (AIIDE-05)}, 2005, pp.~117--122.
+\url{https://cdn.aaai.org/AIIDE/2005/AIIDE05-019.pdf}
+
+\bibitem{caves-of-qud}
+Freehold Games, \textit{Caves of Qud}, 2015. [Online]. Available:
+\url{https://www.cavesofqud.com/}
+
+\end{thebibliography}
+
+\end{document}

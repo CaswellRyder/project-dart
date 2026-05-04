@@ -1,1 +1,1 @@
-"""Environment generation helpers for Project D.A.R.T."""
+"""Environment generation, connectivity, and fitness modules."""
