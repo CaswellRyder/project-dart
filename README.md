@@ -75,7 +75,7 @@ project-dart/
 |
 |-- paper/
 |   |-- figures/                    # Screenshots and generated figures used by the paper/poster.
-|   |-- research-paper/             # LaTeX draft, rendered PDF, and paper reference materials.
+|   |-- research-paper/             # LaTeX draft and rendered PDF.
 |   |-- poster/                     # Poster PDF and related presentation assets.
 ```
 
@@ -159,7 +159,7 @@ Common options:
 If you installed the Mamba environment, Tectonic can compile the LaTeX paper.
 
 ```bash
-tectonic paper/research-paper/project-dart-roughDraft.tex
+tectonic paper/research-paper/project-dart-Draft.tex
 ```
 
 ## Project Milestones
@@ -169,10 +169,9 @@ tectonic paper/research-paper/project-dart-roughDraft.tex
 * **Phase 3 (A-range):** Add D* Lite dynamic replanning with hidden obstacles, obstacle discovery, and real-time visualization.
 * **Future Goal:** Add cooperative multi-agent pathfinding with collision avoidance through time-extended reservations.
 
-## Grading-Focused Notes
+## Notes
 
 * Source files include short top-of-file comments/docstrings explaining what each file contributes.
-* The README explains how generation, scoring, pathfinding, replanning, and visualization fit together.
 * New users can install dependencies with either `environment.yml` or `requirements.txt`.
 * There is no separate automated test suite yet. Use the `--no-window` smoke test to verify the runnable code path.
 
